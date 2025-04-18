@@ -1,7 +1,7 @@
 const ingredientRepository = require('../repository/ingredientRepository');
 
 async function createIngredient(data) {
-  return ingredientRepository.createIngredient(data); 
+  return ingredientRepository.createIngredient(data);
 }
 
 async function ingredientNameExists(Name) {

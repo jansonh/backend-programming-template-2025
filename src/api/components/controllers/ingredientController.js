@@ -105,7 +105,7 @@ async function deleteIngredientById(req, res, next) {
       );
     }
     const deleteIngredient =
-      await ingredientService.deleteIngredientById(IngredientId); // Corrected service method
+      await ingredientService.deleteIngredientById(IngredientId); 
     if (!deleteIngredient) {
       throw errorResponder(errorTypes.NOT_FOUND, 'IngredientId not found');
     }
@@ -122,7 +122,7 @@ async function getIngredientByName(req, res, next) {
       throw errorResponder(errorTypes.VALIDATION_ERROR, 'Name is required');
     }
     const Ingredient =
-      await ingredientService.getIngredientByName(IngredientName); // Corrected service method
+      await ingredientService.getIngredientByName(IngredientName); 
     if (Ingredient.length === 0) {
       throw errorResponder(errorTypes.NOT_FOUND, 'Ingredient not found');
     }
@@ -150,10 +150,10 @@ async function getIngredientById(req, res, next) {
     if (IngredientId > 1000) {
       throw errorResponder(
         errorTypes.VALIDATION_ERROR,
-        'Ingredient Id must be within the range of 1 to 1000' // Updated message
+        'Ingredient Id must be within the range of 1 to 1000'
       );
     }
-    const Ingredient = await ingredientService.getIngredientById(IngredientId); // Corrected service method
+    const Ingredient = await ingredientService.getIngredientById(IngredientId); 
     if (Ingredient.length === 0) {
       throw errorResponder(errorTypes.NOT_FOUND, 'Ingredient not found');
     }
