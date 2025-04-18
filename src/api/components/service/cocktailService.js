@@ -50,15 +50,7 @@ async function getCocktailByGlass(Glass, offset, limit) {
 }
 
 async function getCocktailFlavour(Flavour, offset, limit) {
-  const cocktails = await cocktailRepository.findByFlavour(
-    Flavour,
-    offset,
-    limit
-  );
-  if (!cocktails.length) {
-    throw new Error('No cocktails found with that flavour');
-  }
-  return cocktails;
+  return cocktailRepository.findByFlavour(Flavour, offset, limit);
 }
 
 async function getCocktailAlcoholic(offset, limit) {

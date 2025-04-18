@@ -1,4 +1,4 @@
-const ingredientService = require('../service/ingredientService'); // Correct service import
+const ingredientService = require('../service/ingredientService'); 
 const { errorResponder, errorTypes } = require('../../../core/error');
 
 async function createIngredient(req, res, next) {
@@ -10,18 +10,16 @@ async function createIngredient(req, res, next) {
     if (!IngredientId) {
       throw errorResponder(
         errorTypes.VALIDATION_ERROR,
-        'IngredientId is required' // Corrected the error message here
+        'IngredientId is required' 
       );
     }
     if (await ingredientService.ingredientNameExists(Name)) {
-      // Corrected service method
       throw errorResponder(
         errorTypes.NAME_ALREADY_TAKEN,
         'Name Already Exists'
       );
     }
     if (await ingredientService.ingredientIdExists(IngredientId)) {
-      // Corrected service method
       throw errorResponder(
         errorTypes.NAME_ALREADY_TAKEN,
         'IngredientId Already Exists'
@@ -38,7 +36,7 @@ async function createIngredient(req, res, next) {
       .slice(0, 19)
       .replace('T', ' ');
 
-    const newIngredient = await ingredientService.createIngredient(req.body); // Corrected service method
+    const newIngredient = await ingredientService.createIngredient(req.body); 
     if (!newIngredient) {
       throw errorResponder(
         errorTypes.UNPROCESSABLE_ENTITY,
@@ -82,7 +80,6 @@ async function updateIngredientById(req, res, next) {
       .replace('T', ' ');
 
     const updatedIngredient = await ingredientService.updateIngredientById(
-      // Corrected service method
       IngredientId,
       updateData
     );
