@@ -9,8 +9,7 @@ async function ingredientNameExists(Name) {
   return !!ingredients.length;
 }
 async function ingredientIdExists(IngredientId) {
-  const ingredients =
-    await ingredientRepository.getIngredientById(IngredientId);
+  const ingredients = await ingredientRepository.getIngredientById(IngredientId);
   return !!ingredients.length > 0;
 }
 
@@ -30,6 +29,9 @@ async function getIngredientById(IngredientId) {
   return ingredientRepository.getIngredientById(IngredientId);
 }
 
+async function getAllIngredient(offset, limit) {
+  return ingredientRepository.getAllIngredient(offset,limit);
+}
 module.exports = {
   createIngredient,
   ingredientNameExists,
@@ -38,4 +40,5 @@ module.exports = {
   updateIngredientById,
   deleteIngredientById,
   getIngredientById,
+  getAllIngredient
 };
