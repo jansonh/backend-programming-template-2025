@@ -142,6 +142,8 @@ Response error jika melebihi 5 kali gacha dalam sehari:
 
 ![History](img/history.png)
 
+![History](img/history_user.png)
+
 Menampilkan histori gacha user beserta hadiah yang dimenangkan jika ada.
 
 Contoh response:

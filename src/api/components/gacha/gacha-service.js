@@ -2,6 +2,7 @@ const gachaRepository = require('./gacha-repository');
 const { errorResponder, errorTypes } = require('../../../core/errors');
 
 const DAILY_DRAW_LIMIT = 5;
+
 const DEFAULT_PRIZES = [
   { code: 'gold-10g', name: 'Emas 10 gram', quota: 1 },
   { code: 'smartphone-x', name: 'Smartphone X', quota: 5 },
@@ -9,6 +10,7 @@ const DEFAULT_PRIZES = [
   { code: 'voucher-100k', name: 'Voucher Rp100.000', quota: 100 },
   { code: 'pulsa-50k', name: 'Pulsa Rp50.000', quota: 500 },
 ];
+
 const MISS_WEIGHT = 3000;
 
 function getDrawDate() {
@@ -19,15 +21,24 @@ function getDrawDate() {
 
 function maskName(fullName) {
   return fullName
-    .split('')
-    .map((character) => {
-      if (character === ' ') {
-        return character;
+    .split(' ')
+    .map((word) => {
+      if (word.length <= 2) {
+        return `${word[0]}*`;
       }
 
-      return Math.random() < 0.5 ? '*' : character;
+      const firstChar = word[0];
+      const lastChar = word[word.length - 1];
+
+      const middle = word
+        .slice(1, -1)
+        .split('')
+        .map((char) => (Math.random() < 0.5 ? '*' : char))
+        .join('');
+
+      return firstChar + middle + lastChar;
     })
-    .join('');
+    .join(' ');
 }
 
 function chooseDrawResult(availablePrizes) {
@@ -45,6 +56,7 @@ function chooseDrawResult(availablePrizes) {
 
   const totalWeight = entries.reduce((sum, entry) => sum + entry.weight, 0);
   const threshold = Math.random() * totalWeight;
+
   let cumulativeWeight = 0;
 
   return (
@@ -65,7 +77,7 @@ async function getOrCreatePrizes() {
   try {
     await gachaRepository.seedPrizes(DEFAULT_PRIZES);
   } catch (error) {
-    // Ignore duplicate insert attempts during concurrent first requests.
+    // ignore duplicate insert
   }
 
   return gachaRepository.listPrizes();
@@ -139,6 +151,7 @@ async function getUserOrThrow(userId) {
 async function draw(userId) {
   const user = await getUserOrThrow(userId);
   const drawDate = getDrawDate();
+
   const todayDrawCount = await gachaRepository.countUserDrawsByDate(
     userId,
     drawDate
@@ -149,11 +162,15 @@ async function draw(userId) {
   }
 
   const prizes = await getOrCreatePrizes();
+
   const availablePrizes = prizes.filter(
     (prize) => prize.winnerCount < prize.quota
   );
+
   const winningPrize = await reservePrize(availablePrizes);
+
   const drawCountToday = todayDrawCount + 1;
+
   const log = await gachaRepository.createDrawLog({
     userId: user.id,
     userFullName: user.fullName,
@@ -179,7 +196,7 @@ async function getHistory(userId) {
   return {
     user: {
       id: user.id,
-      fullName: user.fullName,
+      fullName: user.fullName, // (opsional: bisa dimask kalau mau)
     },
     totalDraws: logs.length,
     history: logs.map((log) => ({
@@ -192,30 +209,18 @@ async function getHistory(userId) {
   };
 }
 
-async function getPrizeSummaries() {
-  const prizes = await getOrCreatePrizes();
-
-  return prizes.map((prize) => ({
-    id: prize.id,
-    code: prize.code,
-    name: prize.name,
-    quota: prize.quota,
-    winnerCount: prize.winnerCount,
-    remainingQuota: Math.max(prize.quota - prize.winnerCount, 0),
-  }));
-}
-
 async function getWinners() {
   const prizes = await getOrCreatePrizes();
   const winningLogs = await gachaRepository.listWinningLogs();
+
   const winnersByPrizeName = winningLogs.reduce((result, log) => {
     const { prizeName } = log;
-    const existingWinners = result[prizeName] || [];
+    const existing = result[prizeName] || [];
 
     return {
       ...result,
       [prizeName]: [
-        ...existingWinners,
+        ...existing,
         {
           userId: log.userId,
           maskedName: maskName(log.userFullName),
@@ -229,6 +234,19 @@ async function getWinners() {
     prizeName: prize.name,
     totalWinners: (winnersByPrizeName[prize.name] || []).length,
     winners: winnersByPrizeName[prize.name] || [],
+  }));
+}
+
+async function getPrizeSummaries() {
+  const prizes = await getOrCreatePrizes();
+
+  return prizes.map((prize) => ({
+    id: prize.id,
+    code: prize.code,
+    name: prize.name,
+    quota: prize.quota,
+    winnerCount: prize.winnerCount,
+    remainingQuota: Math.max(prize.quota - prize.winnerCount, 0),
   }));
 }
 
