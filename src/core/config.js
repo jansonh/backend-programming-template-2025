@@ -6,7 +6,9 @@ process.env.NODE_ENV = (process.env.NODE_ENV || 'development').toLowerCase();
 // Environment variables should be saved in a file named `.env` in the `./config` directory.
 // See `.env.example` for example.
 const envFound = dotenv.config({ path: '.env' });
-if (envFound.error) {
+const hasDatabaseEnv = process.env.DB_CONNECTION && process.env.DB_NAME;
+
+if (envFound.error && !hasDatabaseEnv) {
   throw new Error("⚠️ Couldn't find .env file ⚠️");
 }
 

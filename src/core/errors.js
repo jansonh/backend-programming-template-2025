@@ -39,6 +39,11 @@ const errorTypes = {
     status: 400,
     code: 'VALIDATION_ERROR',
   },
+  VALIDATION_ERROR: {
+    description: 'Invalid request',
+    status: 400,
+    code: 'VALIDATION_ERROR',
+  },
   ALERT: {
     message: 'Operation forbidden by security policy',
     status: 418,
@@ -160,6 +165,11 @@ const errorTypes = {
     description: 'Database error occurred',
     status: 500,
     code: 'DB_ERROR',
+  },
+  NOT_IMPLEMENTED: {
+    description: 'Feature is not implemented',
+    status: 501,
+    code: 'NOT_IMPLEMENTED_ERROR',
   },
 };
 

@@ -1,6 +1,6 @@
 const usersService = require('./users-service');
 const { errorResponder, errorTypes } = require('../../../core/errors');
-const { hashPassword } = require('../../../utils/password');
+const { hashPassword, passwordMatched } = require('../../../utils/password');
 
 async function getUsers(request, response, next) {
   try {
@@ -146,32 +146,75 @@ async function updateUser(request, response, next) {
 }
 
 async function changePassword(request, response, next) {
-  // TODO: Implement this function
-  // const id = request.params.id;
-  // const {
-  //   old_password: oldPassword,
-  //   new_password: newPassword,
-  //   confirm_new_password: confirmNewPassword,
-  // } = request.body;
-  //
-  // Make sure that:
-  // - the user exists by checking the user ID
-  // - the old password is correct
-  // - the new password is at least 8 characters long
-  // - the new password is different from the old password
-  // - the new password and confirm new password match
-  //
-  // Note that the password is hashed in the database, so you need to
-  // compare the hashed password with the old password. Use the passwordMatched
-  // function from src/utils/password.js to compare the old password with the
-  // hashed password.
-  //
-  // If any of the conditions above is not met, return an error response
-  // with the appropriate status code and message.
-  //
-  // If all conditions are met, update the user's password and return
-  // a success response.
-  return next(errorResponder(errorTypes.NOT_IMPLEMENTED));
+  try {
+    const { id } = request.params;
+    const {
+      old_password: oldPassword,
+      new_password: newPassword,
+      confirm_new_password: confirmNewPassword,
+    } = request.body;
+
+    const user = await usersService.getUser(id);
+    if (!user) {
+      throw errorResponder(errorTypes.UNPROCESSABLE_ENTITY, 'User not found');
+    }
+
+    if (!oldPassword) {
+      throw errorResponder(errorTypes.VALIDATION, 'Old password is required');
+    }
+
+    if (!newPassword) {
+      throw errorResponder(errorTypes.VALIDATION, 'New password is required');
+    }
+
+    if (!confirmNewPassword) {
+      throw errorResponder(
+        errorTypes.VALIDATION,
+        'Confirm new password is required'
+      );
+    }
+
+    const isOldPasswordCorrect = await passwordMatched(
+      oldPassword,
+      user.password
+    );
+    if (!isOldPasswordCorrect) {
+      throw errorResponder(
+        errorTypes.INVALID_PASSWORD,
+        'Old password is wrong'
+      );
+    }
+
+    if (newPassword.length < 8) {
+      throw errorResponder(
+        errorTypes.VALIDATION,
+        'New password must be at least 8 characters long'
+      );
+    }
+
+    if (oldPassword === newPassword) {
+      throw errorResponder(
+        errorTypes.VALIDATION,
+        'New password must be different from the old password'
+      );
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      throw errorResponder(
+        errorTypes.VALIDATION,
+        'New password and confirm new password do not match'
+      );
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+    await usersService.changePassword(id, hashedPassword);
+
+    return response
+      .status(200)
+      .json({ message: 'Password changed successfully' });
+  } catch (error) {
+    return next(error);
+  }
 }
 
 async function deleteUser(request, response, next) {
