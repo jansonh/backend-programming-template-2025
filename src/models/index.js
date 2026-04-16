@@ -27,9 +27,18 @@ fs.readdirSync(__dirname)
       file.indexOf('.') !== 0 && file !== basename && file.slice(-3) === '.js'
   )
   .forEach((file) => {
-    // eslint-disable-next-line import/no-dynamic-require, global-require
-    const model = require(path.join(__dirname, file))(mongoose);
-    dbExports[model.modelName] = model;
+    const modelModule = require(path.join(__dirname, file));
+
+    // Cek apakah module tersebut adalah sebuah fungsi
+    if (typeof modelModule === 'function') {
+      const model = modelModule(mongoose);
+      dbExports[model.modelName] = model;
+    } else {
+      // Jika bukan fungsi, log peringatan agar kamu tahu file mana yang bermasalah
+      console.warn(
+        `[Warning] File ${file} dilewati karena tidak mengekspor fungsi.`
+      );
+    }
   });
 
 module.exports = dbExports;

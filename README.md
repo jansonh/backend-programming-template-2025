@@ -16,3 +16,42 @@
 2. Create a new folder in `./src/api/components` (if needed). Remember to separate your codes to repositories, services, controllers, and routes.
 3. Add the new route in `./src/api/routes.js`.
 4. Test your new endpoints in the API client app.
+
+
+## Cara Sistem Gacha bekerja
+
+# Step By Step
+
+1. Endpoint Aksi Gacha
+
+- port: `localhost:5001`
+- URL: `/api/gacha/attempt`
+- Method: `POST`
+- Body
+- copy&paste: `localhost:5001/api/gacha/attempt`
+  raw -> json
+  ketik:
+  {
+  "username": "username"
+  }
+
+2. Endpoint Cek History
+
+- port: `localhost:5001`
+- URL: `/api/gacha/history/"username"` cth: `/api/gacha/history/darren1
+- Method: `GET`
+- copy&paste: `localhost:5001/api/gacha/history/...`
+
+3. Endpoint Cek Kuota / prize
+
+- port: `localhost:5001`
+- URL: `/api/gacha/quotas`
+- Method: `GET`
+copy&paste: `localhost:5001/api/gacha/quotas`
+
+4. Endpoint Cek Pemenang
+
+- port: `localhost:5001`
+- URL: `/api/gacha/winners`
+- Method: `GET`
+- copy&paste: `localhost:5001/api/gacha/winners`
