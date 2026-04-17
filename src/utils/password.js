@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const bcryptjs = require('bcryptjs');
 
 /**
  * Hash a plain text password
@@ -9,7 +9,7 @@ async function hashPassword(password) {
   const saltRounds = 16;
 
   const hashedPassword = await new Promise((resolve, reject) => {
-    bcrypt.hash(password, saltRounds, (err, hash) => {
+    bcryptjs.hash(password, saltRounds, (err, hash) => {
       if (err) {
         reject(err);
       } else {
@@ -29,7 +29,7 @@ async function hashPassword(password) {
  * @returns {boolean}
  */
 async function passwordMatched(password, hashedPassword) {
-  return bcrypt.compareSync(password, hashedPassword);
+  return bcryptjs.compareSync(password, hashedPassword);
 }
 
 module.exports = {

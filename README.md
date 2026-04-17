@@ -16,3 +16,14 @@
 2. Create a new folder in `./src/api/components` (if needed). Remember to separate your codes to repositories, services, controllers, and routes.
 3. Add the new route in `./src/api/routes.js`.
 4. Test your new endpoints in the API client app.
+
+## Test API - nabila salma anindita (535250139)
+
+1. Run ini sekali untuk memasukkan hadiah ke gachanya `POST /api/gacha/seed`
+2. Run ini unutuk roll gacha `POST /api/gacha/seed` dan
+   {
+   "userId": `USER_ID_KAMU`
+   }
+3. Run ini untuk melihat histori gachamu `GET /api/gacha/history?userId=USER_ID_KAMU`
+4. Run ini untuk melihat sisa quota hadiah `GET /api/gacha/prizes`
+5. Run ini untuk melihat list semua orang yang menang hadiah (namanya di block) `GET /api/gacha/winners`
