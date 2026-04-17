@@ -1,7 +1,7 @@
 const gachaRepository = require('./gacha-repository');
 const { errorResponder, errorTypes } = require('../../../core/errors');
 
-async function doGachaPull(userId) {
+async function gachaPull(userId) {
   const todayPulls = await gachaRepository.countUserPullsToday(userId);
   if (todayPulls >= 5) {
     throw errorResponder(
@@ -16,7 +16,7 @@ async function doGachaPull(userId) {
   const isWinner = roll <= 0.4 && availablePrizes.length > 0;
 
   if (!isWinner) {
-    await gachaRepository.recordGachaPull(userId, false);
+    await gachaRepository.rekamGachaPull(userId, false);
     return {
       message:
         'Sorry, Anda tidak memenangkan hadiah apapun kali ini. Coba lagi!',
@@ -27,7 +27,7 @@ async function doGachaPull(userId) {
   const wonPrize = availablePrizes[randomPrizeIndex];
 
   await gachaRepository.claimPrize(wonPrize.id);
-  await gachaRepository.recordGachaPull(userId, true, wonPrize.id);
+  await gachaRepository.rekamGachaPull(userId, true, wonPrize.id);
 
   return { message: `Selamat! Anda memenangkan: ${wonPrize.name}` };
 }
@@ -80,7 +80,7 @@ async function getMaskedWinners() {
 }
 
 module.exports = {
-  doGachaPull,
+  gachaPull,
   getHistory,
   seedPrizes,
   getPrizesList,

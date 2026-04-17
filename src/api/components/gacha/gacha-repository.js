@@ -14,7 +14,7 @@ async function getAvailablePrizes() {
   return Prize.find({ $expr: { $lt: ['$claimed', '$quota'] } });
 }
 
-async function recordGachaPull(userId, isWinner, prizeId = null) {
+async function rekamGachaPull(userId, isWinner, prizeId = null) {
   return GachaLog.create({
     userId,
     is_winner: isWinner,
@@ -61,7 +61,7 @@ async function getWinnersList() {
 module.exports = {
   countUserPullsToday,
   getAvailablePrizes,
-  recordGachaPull,
+  rekamGachaPull,
   claimPrize,
   getUserHistory,
   seedPrizes,

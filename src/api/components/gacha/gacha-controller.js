@@ -1,11 +1,11 @@
 const gachaService = require('./gacha-service');
 const { errorResponder, errorTypes } = require('../../../core/errors');
 
-async function doGachaPull(request, response, next) {
+async function gachaPull(request, response, next) {
   try {
     const { userId } = request.body;
 
-    const result = await gachaService.doGachaPull(userId);
+    const result = await gachaService.gachaPull(userId);
 
     return response.status(200).json(result);
   } catch (error) {
@@ -71,7 +71,7 @@ async function getWinners(request, response, next) {
 }
 
 module.exports = {
-  doGachaPull,
+  gachaPull,
   getHistory,
   seedPrizes,
   getWinners,

@@ -17,7 +17,7 @@
 3. Add the new route in `./src/api/routes.js`.
 4. Test your new endpoints in the API client app.
 
-## Test API
+## Test API - nabila salma anindita (535250139)
 
 1. Run ini sekali untuk memasukkan hadiah ke gachanya `POST /api/gacha/seed`
 2. Run ini unutuk roll gacha `POST /api/gacha/seed` dan
