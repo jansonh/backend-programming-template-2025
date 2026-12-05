@@ -6,15 +6,16 @@ async function createIngredient(data) {
 
 async function ingredientNameExists(Name) {
   const ingredients = await ingredientRepository.getIngredientByName(Name);
-  return !!ingredients.length;
-}
-async function ingredientIdExists(IngredientId) {
-  const ingredients = await ingredientRepository.getIngredientById(IngredientId);
-  return !!ingredients.length > 0;
+  return ingredients.length > 0;
 }
 
-async function getIngredientByName(Name) {
-  return ingredientRepository.getIngredientByName(Name);
+async function ingredientIdExists(IngredientId) {
+  const ingredient = await ingredientRepository.getIngredientById(IngredientId);
+  return !!ingredient;
+}
+
+async function searchIngredientByName(Name) {
+  return ingredientRepository.searchIngredientByName(Name);
 }
 
 async function updateIngredientById(IngredientId, updateData) {
@@ -30,15 +31,20 @@ async function getIngredientById(IngredientId) {
 }
 
 async function getAllIngredient(offset, limit) {
-  return ingredientRepository.getAllIngredient(offset,limit);
+  const [data, total] = await Promise.all([
+    ingredientRepository.getAllIngredient(offset, limit),
+    ingredientRepository.countAll(),
+  ]);
+  return { total, offset, limit, count: data.length, data };
 }
+
 module.exports = {
   createIngredient,
   ingredientNameExists,
   ingredientIdExists,
-  getIngredientByName,
+  searchIngredientByName,
   updateIngredientById,
   deleteIngredientById,
   getIngredientById,
-  getAllIngredient
+  getAllIngredient,
 };

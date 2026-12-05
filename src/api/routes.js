@@ -6,8 +6,10 @@ const ingredientRoutes = require('./components/routes/ingredientRoutes');
 module.exports = () => {
   const app = express.Router();
 
-  app.use('/cocktails', cocktailRoutes);
+  // ingredientRoutes harus lebih dulu: /cocktails/ingredient/all tidak boleh
+  // tertangkap oleh /cocktails/ingredient/:ingredient milik cocktailRoutes.
   app.use('/cocktails', ingredientRoutes);
+  app.use('/cocktails', cocktailRoutes);
 
   return app;
 };

@@ -1,48 +1,51 @@
-const ingredientService = require('../service/ingredientService'); 
+const ingredientService = require('../service/ingredientService');
 const { errorResponder, errorTypes } = require('../../../core/error');
+const { parseId, getPagination, nowString } = require('../../../core/utils');
+
+const MIN_ID = 1;
+const MAX_ID = 1000;
+const ID_LABEL = 'IngredientId';
+
+function requireBody(body) {
+  if (!body || Object.keys(body).length === 0) {
+    throw errorResponder(errorTypes.EMPTY_BODY, 'Request body is empty');
+  }
+}
+
+function ingredientNotFound() {
+  return errorResponder(errorTypes.NOT_FOUND, 'Ingredient not found');
+}
 
 async function createIngredient(req, res, next) {
   try {
-    const { Name, IngredientId } = req.body;
+    requireBody(req.body);
+    const { Name } = req.body;
     if (!Name) {
-      throw errorResponder(errorTypes.VALIDATION_ERROR, 'Name is required');
+      throw errorResponder(errorTypes.VALIDATION, 'Name is required');
     }
-    if (!IngredientId) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'IngredientId is required' 
-      );
-    }
+    const IngredientId = parseId(
+      req.body.IngredientId,
+      ID_LABEL,
+      MIN_ID,
+      MAX_ID
+    );
     if (await ingredientService.ingredientNameExists(Name)) {
       throw errorResponder(
         errorTypes.NAME_ALREADY_TAKEN,
-        'Name Already Exists'
+        'Name already exists'
       );
     }
     if (await ingredientService.ingredientIdExists(IngredientId)) {
       throw errorResponder(
-        errorTypes.NAME_ALREADY_TAKEN,
-        'IngredientId Already Exists'
+        errorTypes.ID_ALREADY_TAKEN,
+        'IngredientId already exists'
       );
     }
-    if (IngredientId < 1 || IngredientId > 1000) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Ingredient Id must be within the range of 1 to 1000'
-      );
-    }
-    req.body.dateModified = new Date()
-      .toISOString()
-      .slice(0, 19)
-      .replace('T', ' ');
-
-    const newIngredient = await ingredientService.createIngredient(req.body); 
-    if (!newIngredient) {
-      throw errorResponder(
-        errorTypes.UNPROCESSABLE_ENTITY,
-        'Failed to create Ingredient Data'
-      );
-    }
+    const newIngredient = await ingredientService.createIngredient({
+      ...req.body,
+      IngredientId,
+      dateModified: nowString(),
+    });
     return res.status(201).json(newIngredient);
   } catch (error) {
     return next(error);
@@ -51,39 +54,35 @@ async function createIngredient(req, res, next) {
 
 async function updateIngredientById(req, res, next) {
   try {
-    const { IngredientId } = req.params;
-    const updateData = req.body;
-    if (!IngredientId) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'IngredientId is required'
-      );
-    }
-    if (Number.isNaN(IngredientId)) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'IngredientId must be a number'
-      );
-    }
+    const IngredientId = parseId(
+      req.params.IngredientId,
+      ID_LABEL,
+      MIN_ID,
+      MAX_ID
+    );
+    requireBody(req.body);
+    const updateData = { ...req.body };
     if ('IngredientId' in updateData) {
-      if (Number(updateData.IngredientId) !== Number(IngredientId)) {
+      if (Number(updateData.IngredientId) !== IngredientId) {
         throw errorResponder(
-          errorTypes.VALIDATION_ERROR,
-          'IngredientId cannot be updated'
+          errorTypes.VALIDATION,
+          'IngredientId cannot be changed'
         );
       }
       delete updateData.IngredientId;
     }
-    req.body.dateModified = new Date()
-      .toISOString()
-      .slice(0, 19)
-      .replace('T', ' ');
+    // eslint-disable-next-line no-underscore-dangle
+    delete updateData._id;
+    updateData.dateModified = nowString();
 
-    const updatedIngredient = await ingredientService.updateIngredientById(
+    const updated = await ingredientService.updateIngredientById(
       IngredientId,
       updateData
     );
-    res.json(updatedIngredient);
+    if (!updated) {
+      throw ingredientNotFound();
+    }
+    res.json(updated);
   } catch (error) {
     next(error);
   }
@@ -91,25 +90,17 @@ async function updateIngredientById(req, res, next) {
 
 async function deleteIngredientById(req, res, next) {
   try {
-    const { IngredientId } = req.params;
-    if (!IngredientId) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'IngredientId is required'
-      );
+    const IngredientId = parseId(
+      req.params.IngredientId,
+      ID_LABEL,
+      MIN_ID,
+      MAX_ID
+    );
+    const deleted = await ingredientService.deleteIngredientById(IngredientId);
+    if (!deleted) {
+      throw ingredientNotFound();
     }
-    if (Number.isNaN(IngredientId)) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'IngredientId must be a number'
-      );
-    }
-    const deleteIngredient =
-      await ingredientService.deleteIngredientById(IngredientId); 
-    if (!deleteIngredient) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'IngredientId not found');
-    }
-    res.json(deleteIngredient);
+    res.json(deleted);
   } catch (error) {
     next(error);
   }
@@ -117,15 +108,13 @@ async function deleteIngredientById(req, res, next) {
 
 async function getIngredientByName(req, res, next) {
   try {
-    const { IngredientName } = req.params;
-    if (!IngredientName) {
-      throw errorResponder(errorTypes.VALIDATION_ERROR, 'Name is required');
+    const ingredients = await ingredientService.searchIngredientByName(
+      req.params.IngredientName
+    );
+    if (ingredients.length === 0) {
+      throw ingredientNotFound();
     }
-    const Ingredient = await ingredientService.getIngredientByName(IngredientName);
-    if (Ingredient.length === 0) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'Ingredient not found');
-    }
-    res.json(Ingredient);
+    res.json(ingredients);
   } catch (error) {
     next(error);
   }
@@ -133,30 +122,17 @@ async function getIngredientByName(req, res, next) {
 
 async function getIngredientById(req, res, next) {
   try {
-    const { IngredientId } = req.params;
-    if (!IngredientId) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Ingredient Id is required'
-      );
+    const IngredientId = parseId(
+      req.params.IngredientId,
+      ID_LABEL,
+      MIN_ID,
+      MAX_ID
+    );
+    const ingredient = await ingredientService.getIngredientById(IngredientId);
+    if (!ingredient) {
+      throw ingredientNotFound();
     }
-    if (Number.isNaN(IngredientId)) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Ingredient Id must be a number'
-      );
-    }
-    if (IngredientId > 1000) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Ingredient Id must be within the range of 1 to 1000'
-      );
-    }
-    const Ingredient = await ingredientService.getIngredientById(IngredientId); 
-    if (Ingredient.length === 0) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'Ingredient not found');
-    }
-    res.json(Ingredient);
+    res.json(ingredient);
   } catch (error) {
     next(error);
   }
@@ -164,11 +140,8 @@ async function getIngredientById(req, res, next) {
 
 async function getAllIngredient(req, res, next) {
   try {
-    const offset = Number(req.query.offset) || 0;
-    const limit = Number(req.query.limit) || 10;
-
-    const ingredient = await ingredientService.getAllIngredient(offset, limit);
-    res.json(ingredient);
+    const { offset, limit } = getPagination(req.query);
+    res.json(await ingredientService.getAllIngredient(offset, limit));
   } catch (error) {
     next(error);
   }
@@ -180,5 +153,5 @@ module.exports = {
   deleteIngredientById,
   getIngredientByName,
   getIngredientById,
-  getAllIngredient
+  getAllIngredient,
 };
