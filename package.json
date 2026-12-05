@@ -7,7 +7,8 @@
     "dev": "nodemon ./src/index.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "eslint": "eslint src/**",
-    "esfix":"eslint src/** --fix"
+    "esfix": "eslint src/** --fix",
+    "seed": "node scripts/seed.js"
   },
   "author": "Janson Hendryli",
   "license": "ISC",
