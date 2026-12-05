@@ -30,6 +30,31 @@ app.use((request, response, next) =>
   next(errorResponder(errorTypes.ROUTE_NOT_FOUND, 'Route not found'))
 );
 
+// Terjemahkan error Mongoose / body-parser menjadi error HTTP yang tepat
+// (tanpa ini semuanya jatuh ke 500).
+app.use((error, request, response, next) => {
+  if (error.name === 'ValidationError' && error.errors) {
+    const message = Object.values(error.errors)
+      .map((item) => item.message)
+      .join('; ');
+    return next(errorResponder(errorTypes.VALIDATION, message));
+  }
+  if (error.name === 'CastError') {
+    return next(
+      errorResponder(errorTypes.VALIDATION, `Invalid value for "${error.path}"`)
+    );
+  }
+  if (error.code === 11000) {
+    return next(
+      errorResponder(errorTypes.DB_DUPLICATE_CONFLICT, 'Duplicate value')
+    );
+  }
+  if (error.type === 'entity.parse.failed') {
+    return next(errorResponder(errorTypes.BAD_REQUEST, 'Invalid JSON body'));
+  }
+  return next(error);
+});
+
 app.use((error, request, response, next) => {
   const ctx = {
     code: error.code,
