@@ -1,4 +1,10 @@
 const Cocktail = require('../../../models/cocktailModel');
+const { escapeRegex, exactRegex } = require('../../../core/utils');
+
+const INGREDIENT_FIELDS = Array.from(
+  { length: 15 },
+  (_, i) => `Ingredient${i + 1}`
+);
 
 function sortByName(a, b) {
   const wordA = a.Name.split(' ').length;
@@ -15,32 +21,43 @@ async function create(data) {
 }
 
 async function findByName(Name) {
+  const cocktail = await Cocktail.find({ Name: exactRegex(Name) }, { _id: 0 });
+  return cocktail.sort(sortByName);
+}
+
+async function searchByName(Name) {
   const cocktail = await Cocktail.find(
-    {
-      Name: { $regex: `^${Name.replace(/_/g, ' ')}$`, $options: 'i' },
-    },
+    { Name: { $regex: escapeRegex(Name), $options: 'i' } },
     { _id: 0 }
   );
   return cocktail.sort(sortByName);
 }
 
 async function findAllCocktails(offset, limit) {
-  return Cocktail.find({}, { _id: 0 }).skip(offset).limit(limit).exec();
+  return Cocktail.find({}, { _id: 0 })
+    .sort({ CocktailId: 1 })
+    .skip(offset)
+    .limit(limit)
+    .exec();
 }
 
 async function updateCocktailByCocktailId(CocktailId, updateData) {
-  return Cocktail.findOneAndUpdate({ CocktailId }, updateData, { new: true });
+  return Cocktail.findOneAndUpdate({ CocktailId }, updateData, {
+    new: true,
+    runValidators: true,
+    projection: { _id: 0 },
+  });
 }
 
 async function deleteCocktailByCocktailId(CocktailId) {
-  return Cocktail.findOneAndDelete({ CocktailId });
+  return Cocktail.findOneAndDelete({ CocktailId }, { projection: { _id: 0 } });
 }
 
 async function findByFirstLetter(letter) {
   return Cocktail.find(
-    { Name: { $regex: `^${letter}`, $options: 'i' } },
+    { Name: { $regex: `^${escapeRegex(letter)}`, $options: 'i' } },
     { _id: 0 }
-  );
+  ).sort({ Name: 1 });
 }
 
 async function findByCocktailId(CocktailId) {
@@ -52,30 +69,21 @@ async function findPopularCocktails() {
 }
 
 async function findByCountry(Country, offset, limit) {
-  return Cocktail.find(
-    { Country: { $regex: `^${Country.replace(/_/g, ' ')}$`, $options: 'i' } },
-    { _id: 0 }
-  )
+  return Cocktail.find({ Country: exactRegex(Country) }, { _id: 0 })
     .skip(offset)
     .limit(limit)
     .exec();
 }
 
 async function findByGlass(Glass, offset, limit) {
-  return Cocktail.find(
-    { Glass: { $regex: `^${Glass.replace(/_/g, ' ')}$`, $options: 'i' } },
-    { _id: 0 }
-  )
+  return Cocktail.find({ Glass: exactRegex(Glass) }, { _id: 0 })
     .skip(offset)
     .limit(limit)
     .exec();
 }
 
 async function findByFlavour(Flavour, offset, limit) {
-  return Cocktail.find(
-    { Flavour: { $regex: Flavour, $options: 'i' } },
-    { _id: 0 }
-  )
+  return Cocktail.find({ Flavour: exactRegex(Flavour) }, { _id: 0 })
     .skip(offset)
     .limit(limit)
     .exec();
@@ -87,6 +95,7 @@ async function findAlcoholic(offset, limit) {
     .limit(limit)
     .exec();
 }
+
 async function findNonAlcoholic(offset, limit) {
   return Cocktail.find({ Alcoholic: false }, { _id: 0 })
     .skip(offset)
@@ -99,12 +108,7 @@ async function findLatestCocktail() {
 }
 
 async function findByCategory(Category) {
-  return Cocktail.find(
-    {
-      Category: { $regex: `^${Category.replace(/_/g, ' ')}$`, $options: 'i' },
-    },
-    { _id: 0 }
-  );
+  return Cocktail.find({ Category: exactRegex(Category) }, { _id: 0 });
 }
 
 async function findRandomCategory() {
@@ -114,14 +118,28 @@ async function findRandomCategory() {
   ]);
 }
 
+/** Cocktail yang mengandung SALAH SATU field Ingredient1..15 = nama bahan. */
 async function findByIngredientName(ingredient) {
-  const regex = new RegExp(ingredient, 'i');
+  const regex = { $regex: escapeRegex(ingredient), $options: 'i' };
+  return Cocktail.find(
+    { $or: INGREDIENT_FIELDS.map((field) => ({ [field]: regex })) },
+    { _id: 0 }
+  );
+}
 
-  const ingredientFields = Array.from({ length: 15 }, (_, i) => ({
-    [`Ingredient${i + 1}`]: regex,
-  }));
+/** Cocktail yang mengandung SEMUA bahan di daftar (AND). */
+async function findByAllIngredients(ingredients) {
+  const conditions = ingredients.map((ingredient) => {
+    const regex = { $regex: escapeRegex(ingredient), $options: 'i' };
+    return { $or: INGREDIENT_FIELDS.map((field) => ({ [field]: regex })) };
+  });
+  return Cocktail.find({ $and: conditions }, { _id: 0 });
+}
 
-  return Cocktail.find({ $or: ingredientFields }, { _id: 0 });
+/** Nilai unik sebuah field, tanpa nilai kosong, urut abjad. */
+async function listDistinct(field) {
+  const values = await Cocktail.distinct(field);
+  return values.filter((value) => value).sort((a, b) => a.localeCompare(b));
 }
 
 function countAll() {
@@ -154,6 +172,7 @@ function groupBy(field) {
 module.exports = {
   create,
   findByName,
+  searchByName,
   updateCocktailByCocktailId,
   findAllCocktails,
   findByFirstLetter,
@@ -169,6 +188,8 @@ module.exports = {
   findRandomCategory,
   deleteCocktailByCocktailId,
   findByIngredientName,
+  findByAllIngredients,
+  listDistinct,
   countAll,
   groupBy,
 };

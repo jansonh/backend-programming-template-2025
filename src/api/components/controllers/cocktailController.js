@@ -1,47 +1,58 @@
 const cocktailService = require('../service/cocktailService');
 const { errorResponder, errorTypes } = require('../../../core/error');
+const {
+  parseId,
+  getPagination,
+  toPreview,
+  nowString,
+} = require('../../../core/utils');
+
+const MIN_ID = 10000;
+const MAX_ID = 20000;
+const ID_LABEL = 'CocktailId';
+
+const LIST_FIELDS = {
+  categories: 'Category',
+  glasses: 'Glass',
+  countries: 'Country',
+  flavours: 'Flavour',
+};
+
+function requireBody(body) {
+  if (!body || Object.keys(body).length === 0) {
+    throw errorResponder(errorTypes.EMPTY_BODY, 'Request body is empty');
+  }
+}
+
+function cocktailNotFound() {
+  return errorResponder(errorTypes.NOT_FOUND, 'Cocktail not found');
+}
 
 async function createCocktail(req, res, next) {
   try {
-    const { Name, CocktailId } = req.body;
+    requireBody(req.body);
+    const { Name } = req.body;
     if (!Name) {
-      throw errorResponder(errorTypes.VALIDATION_ERROR, 'Name is required');
+      throw errorResponder(errorTypes.VALIDATION, 'Name is required');
     }
-    if (!CocktailId) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'CocktailID is required'
-      );
-    }
+    const CocktailId = parseId(req.body.CocktailId, ID_LABEL, MIN_ID, MAX_ID);
     if (await cocktailService.nameExists(Name)) {
       throw errorResponder(
         errorTypes.NAME_ALREADY_TAKEN,
-        'Name Already Exists'
+        'Name already exists'
       );
     }
     if (await cocktailService.cocktailIdExists(CocktailId)) {
       throw errorResponder(
-        errorTypes.NAME_ALREADY_TAKEN,
-        'CocktailID Already Exists'
+        errorTypes.ID_ALREADY_TAKEN,
+        'CocktailId already exists'
       );
     }
-    if (CocktailId < 10000 || CocktailId > 20000) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Cocktail Id must be 5-digit number and must in Cocktailid Range'
-      );
-    }
-    req.body.dateModified = new Date()
-      .toISOString()
-      .slice(0, 19)
-      .replace('T', ' ');
-    const newCocktail = await cocktailService.createCocktail(req.body);
-    if (!newCocktail) {
-      throw errorResponder(
-        errorTypes.UNPROCESSABLE_ENTITY,
-        'Failed to create Cocktail Data'
-      );
-    }
+    const newCocktail = await cocktailService.createCocktail({
+      ...req.body,
+      CocktailId,
+      dateModified: nowString(),
+    });
     return res.status(201).json(newCocktail);
   } catch (error) {
     return next(error);
@@ -51,14 +62,11 @@ async function createCocktail(req, res, next) {
 async function getCocktailByName(req, res, next) {
   try {
     const { Name } = req.params;
-    if (!Name) {
-      throw errorResponder(errorTypes.VALIDATION_ERROR, 'Name is required');
+    const cocktails = await cocktailService.searchCocktailByName(Name);
+    if (cocktails.length === 0) {
+      throw cocktailNotFound();
     }
-    const cocktail = await cocktailService.findCocktailByName(Name);
-    if (cocktail.length === 0) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'Cocktail not found');
-    }
-    res.json(cocktail);
+    res.json(cocktails);
   } catch (error) {
     next(error);
   }
@@ -66,11 +74,8 @@ async function getCocktailByName(req, res, next) {
 
 async function getAllCocktails(req, res, next) {
   try {
-    const offset = Number(req.query.offset) || 0;
-    const limit = Number(req.query.limit) || 10;
-
-    const cocktails = await cocktailService.getAllCocktails(offset, limit);
-    res.json(cocktails);
+    const { offset, limit } = getPagination(req.query);
+    res.json(await cocktailService.getAllCocktails(offset, limit));
   } catch (error) {
     next(error);
   }
@@ -78,39 +83,30 @@ async function getAllCocktails(req, res, next) {
 
 async function updateCocktailById(req, res, next) {
   try {
-    const { CocktailId } = req.params;
-    const updateData = req.body;
-    if (!CocktailId) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Cocktail Id is required'
-      );
-    }
-    if (Number.isNaN(CocktailId)) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Cocktail Id must be a number'
-      );
-    }
-    if ('cocktailId' in updateData) {
-      if (Number(updateData.cocktailId) !== Number(CocktailId)) {
+    const CocktailId = parseId(req.params.CocktailId, ID_LABEL, MIN_ID, MAX_ID);
+    requireBody(req.body);
+    const updateData = { ...req.body };
+    if ('CocktailId' in updateData) {
+      if (Number(updateData.CocktailId) !== CocktailId) {
         throw errorResponder(
-          errorTypes.VALIDATION_ERROR,
-          'cocktailId cannot be updated'
+          errorTypes.VALIDATION,
+          'CocktailId cannot be changed'
         );
       }
-      delete updateData.cocktailId;
+      delete updateData.CocktailId;
     }
-    req.body.dateModified = new Date()
-      .toISOString()
-      .slice(0, 19)
-      .replace('T', ' ');
+    // eslint-disable-next-line no-underscore-dangle
+    delete updateData._id;
+    updateData.dateModified = nowString();
 
-    const updatedCocktail = await cocktailService.updateCocktailByCocktailId(
+    const updated = await cocktailService.updateCocktailByCocktailId(
       CocktailId,
       updateData
     );
-    res.json(updatedCocktail);
+    if (!updated) {
+      throw cocktailNotFound();
+    }
+    res.json(updated);
   } catch (error) {
     next(error);
   }
@@ -118,25 +114,13 @@ async function updateCocktailById(req, res, next) {
 
 async function deleteCocktailById(req, res, next) {
   try {
-    const { CocktailId } = req.params;
-    if (!CocktailId) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Cocktail Id is required'
-      );
-    }
-    if (Number.isNaN(CocktailId)) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Cocktail Id must be a number'
-      );
-    }
-    const deleteCocktail =
+    const CocktailId = parseId(req.params.CocktailId, ID_LABEL, MIN_ID, MAX_ID);
+    const deleted =
       await cocktailService.deleteCocktailByCocktailId(CocktailId);
-    if (!deleteCocktail) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'CocktailID not found');
+    if (!deleted) {
+      throw cocktailNotFound();
     }
-    res.json(deleteCocktail);
+    res.json(deleted);
   } catch (error) {
     next(error);
   }
@@ -145,23 +129,17 @@ async function deleteCocktailById(req, res, next) {
 async function getByFirstLetter(req, res, next) {
   try {
     const { letter } = req.params;
-    if (!letter) {
+    if (!/^[a-zA-Z]$/.test(letter)) {
       throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Query "letter" is required'
+        errorTypes.VALIDATION,
+        'letter must be a single alphabet character'
       );
     }
-    if (letter.length !== 1) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Query "letter" must be a single alphabet character'
-      );
+    const cocktails = await cocktailService.findByFirstLetter(letter);
+    if (cocktails.length === 0) {
+      throw cocktailNotFound();
     }
-    const cocktail = await cocktailService.findByFirstLetter(letter);
-    if (cocktail.length === 0) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'Cocktail not found');
-    }
-    res.json(cocktail);
+    res.json(cocktails);
   } catch (error) {
     next(error);
   }
@@ -169,28 +147,10 @@ async function getByFirstLetter(req, res, next) {
 
 async function getByCocktailId(req, res, next) {
   try {
-    const { CocktailId } = req.params;
-    if (!CocktailId) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Cocktail Id is required'
-      );
-    }
-    if (Number.isNaN(CocktailId)) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Cocktail Id must be a number'
-      );
-    }
-    if (CocktailId < 10000 || CocktailId > 20000) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Cocktail Id must be 5-digit number'
-      );
-    }
+    const CocktailId = parseId(req.params.CocktailId, ID_LABEL, MIN_ID, MAX_ID);
     const cocktail = await cocktailService.getByCocktailId(CocktailId);
-    if (cocktail.length === 0) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'Cocktail not found');
+    if (!cocktail) {
+      throw cocktailNotFound();
     }
     res.json(cocktail);
   } catch (error) {
@@ -200,8 +160,7 @@ async function getByCocktailId(req, res, next) {
 
 async function getPopularCocktails(req, res, next) {
   try {
-    const popularCocktails = await cocktailService.getPopularCocktails();
-    res.status(200).json(popularCocktails);
+    res.json(await cocktailService.getPopularCocktails());
   } catch (error) {
     next(error);
   }
@@ -209,11 +168,9 @@ async function getPopularCocktails(req, res, next) {
 
 async function getCountryByName(req, res, next) {
   try {
-    const { Country } = req.params;
-    const offset = Number(req.query.offset) || 0;
-    const limit = Number(req.query.limit) || 10;
+    const { offset, limit } = getPagination(req.query);
     const cocktails = await cocktailService.getCocktailsByCountry(
-      Country,
+      req.params.Country,
       offset,
       limit
     );
@@ -231,23 +188,16 @@ async function getCountryByName(req, res, next) {
 
 async function getGlassCocktail(req, res, next) {
   try {
-    const { Glass } = req.params;
-    const offset = Number(req.query.offset) || 0;
-    const limit = Number(req.query.limit) || 10;
+    const { offset, limit } = getPagination(req.query);
     const cocktails = await cocktailService.getCocktailByGlass(
-      Glass,
+      req.params.Glass,
       offset,
       limit
     );
     if (cocktails.length === 0) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'No cocktails found ');
+      throw errorResponder(errorTypes.NOT_FOUND, 'No cocktails found');
     }
-    const filterCocktails = cocktails.map((cocktail) => ({
-      Name: cocktail.Name,
-      Drinkthumb: cocktail.DrinkThumb,
-      CocktailId: cocktail.CocktailId,
-    }));
-    res.status(200).json(filterCocktails);
+    res.json(cocktails.map(toPreview));
   } catch (error) {
     next(error);
   }
@@ -255,23 +205,16 @@ async function getGlassCocktail(req, res, next) {
 
 async function getCocktailFlavour(req, res, next) {
   try {
-    const { Flavour } = req.params;
-    const offset = Number(req.query.offset) || 0;
-    const limit = Number(req.query.limit) || 10;
+    const { offset, limit } = getPagination(req.query);
     const cocktails = await cocktailService.getCocktailFlavour(
-      Flavour,
+      req.params.Flavour,
       offset,
       limit
     );
     if (cocktails.length === 0) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'No cocktails found ');
+      throw errorResponder(errorTypes.NOT_FOUND, 'No cocktails found');
     }
-    const filterCocktails = cocktails.map((cocktail) => ({
-      Name: cocktail.Name,
-      Drinkthumb: cocktail.DrinkThumb,
-      CocktailId: cocktail.CocktailId,
-    }));
-    res.json(filterCocktails);
+    res.json(cocktails.map(toPreview));
   } catch (error) {
     next(error);
   }
@@ -279,15 +222,9 @@ async function getCocktailFlavour(req, res, next) {
 
 async function getCocktailByAlcoholic(req, res, next) {
   try {
-    const offset = Number(req.query.offset) || 0;
-    const limit = Number(req.query.limit) || 10;
+    const { offset, limit } = getPagination(req.query);
     const cocktails = await cocktailService.getCocktailAlcoholic(offset, limit);
-    const filterCocktails = cocktails.map((cocktail) => ({
-      name: cocktail.Name,
-      Drinkthumb: cocktail.DrinkThumb,
-      cocktailId: cocktail.CocktailId,
-    }));
-    res.json(filterCocktails);
+    res.json(cocktails.map(toPreview));
   } catch (error) {
     next(error);
   }
@@ -295,18 +232,12 @@ async function getCocktailByAlcoholic(req, res, next) {
 
 async function getCocktailByNonAlcoholic(req, res, next) {
   try {
-    const offset = Number(req.query.offset) || 0;
-    const limit = Number(req.query.limit) || 10;
+    const { offset, limit } = getPagination(req.query);
     const cocktails = await cocktailService.getCocktailNonAlcoholic(
       offset,
       limit
     );
-    const filterCocktails = cocktails.map((cocktail) => ({
-      name: cocktail.Name,
-      Drinkthumb: cocktail.DrinkThumb,
-      cocktailId: cocktail.CocktailId,
-    }));
-    res.json(filterCocktails);
+    res.json(cocktails.map(toPreview));
   } catch (error) {
     next(error);
   }
@@ -314,8 +245,7 @@ async function getCocktailByNonAlcoholic(req, res, next) {
 
 async function getLatestCocktail(req, res, next) {
   try {
-    const cocktail = await cocktailService.getLatestCocktail();
-    res.json(cocktail);
+    res.json(await cocktailService.getLatestCocktail());
   } catch (error) {
     next(error);
   }
@@ -323,17 +253,13 @@ async function getLatestCocktail(req, res, next) {
 
 async function getCategoryCocktail(req, res, next) {
   try {
-    const { Category } = req.params;
-    const cocktails = await cocktailService.getCategoryCocktail(Category);
+    const cocktails = await cocktailService.getCategoryCocktail(
+      req.params.Category
+    );
     if (cocktails.length === 0) {
-      throw errorResponder(errorTypes.NOT_FOUND, 'No cocktails found ');
+      throw errorResponder(errorTypes.NOT_FOUND, 'No cocktails found');
     }
-    const filterCocktails = cocktails.map((cocktail) => ({
-      Name: cocktail.Name,
-      Drinkthumb: cocktail.DrinkThumb,
-      CocktailId: cocktail.CocktailId,
-    }));
-    res.status(200).json(filterCocktails);
+    res.json(cocktails.map(toPreview));
   } catch (error) {
     next(error);
   }
@@ -341,8 +267,11 @@ async function getCategoryCocktail(req, res, next) {
 
 async function getRandomCocktail(req, res, next) {
   try {
-    const cocktails = await cocktailService.getRandomCocktail();
-    res.json(cocktails);
+    const [cocktail] = await cocktailService.getRandomCocktail();
+    if (!cocktail) {
+      throw cocktailNotFound();
+    }
+    res.json(cocktail);
   } catch (error) {
     next(error);
   }
@@ -350,31 +279,66 @@ async function getRandomCocktail(req, res, next) {
 
 async function getCocktailByIngredient(req, res, next) {
   try {
-    const { ingredient } = req.params;
-    if (!ingredient) {
-      throw errorResponder(
-        errorTypes.VALIDATION_ERROR,
-        'Ingredient is required'
-      );
-    }
-
-    const cocktails = await cocktailService.findByIngredientName(ingredient);
-
-    if (!cocktails || cocktails.length === 0) {
+    const cocktails = await cocktailService.findByIngredientName(
+      req.params.ingredient
+    );
+    if (cocktails.length === 0) {
       throw errorResponder(
         errorTypes.NOT_FOUND,
         'No cocktails found with that ingredient'
       );
     }
-    res.status(200).json(cocktails);
+    res.json(cocktails);
   } catch (error) {
     next(error);
   }
 }
+
+// GET /cocktails/filter/ingredients?i=Gin,Lime  -> cocktail dengan SEMUA bahan
+async function getCocktailByIngredients(req, res, next) {
+  try {
+    const ingredients = String(req.query.i || '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (ingredients.length === 0) {
+      throw errorResponder(
+        errorTypes.VALIDATION,
+        'Query "i" is required, e.g. ?i=Gin,Lime'
+      );
+    }
+    const cocktails = await cocktailService.findByAllIngredients(ingredients);
+    if (cocktails.length === 0) {
+      throw errorResponder(
+        errorTypes.NOT_FOUND,
+        'No cocktails found with those ingredients'
+      );
+    }
+    res.json(cocktails.map(toPreview));
+  } catch (error) {
+    next(error);
+  }
+}
+
+// GET /cocktails/list/:type  (categories | glasses | countries | flavours)
+async function listValues(req, res, next) {
+  try {
+    const field = LIST_FIELDS[req.params.type];
+    if (!field) {
+      throw errorResponder(
+        errorTypes.VALIDATION,
+        `type must be one of: ${Object.keys(LIST_FIELDS).join(', ')}`
+      );
+    }
+    res.json(await cocktailService.listValues(field));
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function getCocktailStats(req, res, next) {
   try {
-    const stats = await cocktailService.getCocktailStats();
-    res.status(200).json(stats);
+    res.json(await cocktailService.getCocktailStats());
   } catch (error) {
     next(error);
   }
@@ -398,5 +362,7 @@ module.exports = {
   getRandomCocktail,
   deleteCocktailById,
   getCocktailByIngredient,
+  getCocktailByIngredients,
+  listValues,
   getCocktailStats,
 };

@@ -6,20 +6,24 @@ async function createCocktail(data) {
 
 async function nameExists(Name) {
   const cocktails = await cocktailRepository.findByName(Name);
-  return !!cocktails.length;
+  return cocktails.length > 0;
 }
 
 async function cocktailIdExists(CocktailId) {
-  const cocktails = await cocktailRepository.findByCocktailId(CocktailId);
-  return !!cocktails;
+  const cocktail = await cocktailRepository.findByCocktailId(CocktailId);
+  return !!cocktail;
 }
 
-async function findCocktailByName(Name) {
-  return cocktailRepository.findByName(Name);
+async function searchCocktailByName(Name) {
+  return cocktailRepository.searchByName(Name);
 }
 
 async function getAllCocktails(offset, limit) {
-  return cocktailRepository.findAllCocktails(offset, limit);
+  const [data, total] = await Promise.all([
+    cocktailRepository.findAllCocktails(offset, limit),
+    cocktailRepository.countAll(),
+  ]);
+  return { total, offset, limit, count: data.length, data };
 }
 
 async function updateCocktailByCocktailId(CocktailId, updateData) {
@@ -29,6 +33,7 @@ async function updateCocktailByCocktailId(CocktailId, updateData) {
 async function deleteCocktailByCocktailId(cocktailId) {
   return cocktailRepository.deleteCocktailByCocktailId(cocktailId);
 }
+
 async function findByFirstLetter(letter) {
   return cocktailRepository.findByFirstLetter(letter);
 }
@@ -68,6 +73,7 @@ async function getLatestCocktail() {
 async function getCategoryCocktail(Category) {
   return cocktailRepository.findByCategory(Category);
 }
+
 async function getRandomCocktail() {
   return cocktailRepository.findRandomCategory();
 }
@@ -76,12 +82,23 @@ async function findByIngredientName(ingredient) {
   return cocktailRepository.findByIngredientName(ingredient);
 }
 
+async function findByAllIngredients(ingredients) {
+  return cocktailRepository.findByAllIngredients(ingredients);
+}
+
+async function listValues(field) {
+  return cocktailRepository.listDistinct(field);
+}
+
 async function getCocktailStats() {
-  const total = await cocktailRepository.countAll();
-  const byCategory = await cocktailRepository.groupBy('Category');
-  const byCountry = await cocktailRepository.groupBy('Country');
-  const byGlass = await cocktailRepository.groupBy('Glass');
-  const alcoholStats = await cocktailRepository.groupBy('Alcoholic');
+  const [total, byCategory, byCountry, byGlass, alcoholStats] =
+    await Promise.all([
+      cocktailRepository.countAll(),
+      cocktailRepository.groupBy('Category'),
+      cocktailRepository.groupBy('Country'),
+      cocktailRepository.groupBy('Glass'),
+      cocktailRepository.groupBy('Alcoholic'),
+    ]);
 
   return {
     total,
@@ -94,7 +111,7 @@ async function getCocktailStats() {
 
 module.exports = {
   createCocktail,
-  findCocktailByName,
+  searchCocktailByName,
   updateCocktailByCocktailId,
   getAllCocktails,
   findByFirstLetter,
@@ -112,5 +129,7 @@ module.exports = {
   getRandomCocktail,
   deleteCocktailByCocktailId,
   findByIngredientName,
+  findByAllIngredients,
+  listValues,
   getCocktailStats,
 };

@@ -46,7 +46,7 @@ const cocktailSchema = new mongoose.Schema(
     },
     Country: {
       type: String,
-      require: false,
+      required: false,
     },
     Intstructions: {
       type: String,
@@ -54,11 +54,11 @@ const cocktailSchema = new mongoose.Schema(
     },
     IntstructionsES: {
       type: String,
-      required: true,
+      required: false,
     },
     IntstructionsDE: {
       type: String,
-      required: true,
+      required: false,
     },
     IntstructionsFR: {
       type: String,
@@ -214,7 +214,7 @@ const cocktailSchema = new mongoose.Schema(
     },
     dateModified: {
       type: String,
-      require: false,
+      required: false,
     },
   },
   {
